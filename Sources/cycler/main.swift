@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 log.error("HyperKey blocked: \(message, privacy: .public)")
             }
             self?.buildStatusItem()
+            self?.settingsWindowController?.refreshHyperKeyStatus()
         }
         reloadConfig()
         registerHotkeys()

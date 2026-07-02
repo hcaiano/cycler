@@ -434,6 +434,9 @@ final class HyperKeyController {
     }
 
     private static func ensureCapsLockMappingAsync(completion: @escaping (MappingResult) -> Void) {
+        // Install the exit hook BEFORE queueing: if the process exits while the remap is still
+        // in flight, atexit must already exist to drain the queue and clean up.
+        installAtexit()
         hidutilQueue.async {
             let result = ensureCapsLockMapping()
             DispatchQueue.main.async {
@@ -493,6 +496,11 @@ final class HyperKeyController {
         guard !installedAtexit else { return }
         installedAtexit = true
         atexit {
+            // Drain in-flight hidutil work first: quitting right after enabling the hyper key
+            // must wait for the remap (and its ownership recording) to finish, or the mapping
+            // would outlive the process with no cleanup path. The queue never blocks on main,
+            // so this cannot deadlock.
+            HyperKeyController.hidutilQueue.sync {}
             if HyperKeyController.clearOnExit {
                 _ = HyperKeyController.clearKnownOwnedMapping()
             }

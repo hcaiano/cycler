@@ -19,6 +19,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let model: SettingsModel
 
+    func refreshHyperKeyStatus() {
+        model.refreshHyperKeyStatus()
+    }
+
     init(context: SettingsContext) {
         model = SettingsModel(context: context)
         window = NSWindow(
@@ -145,6 +149,12 @@ final class SettingsModel: ObservableObject {
                 keyCode: b.keyCode, modifiers: b.modifiers)
         }
         hyperKey = config.hyperKey
+        hyperKeyStatus = ctx.hyperKeyStatus()
+    }
+
+    /// Re-sample the hyper-key status. Called when the controller's async apply() settles, so
+    /// an open Settings window shows blocked/active transitions without being reopened.
+    func refreshHyperKeyStatus() {
         hyperKeyStatus = ctx.hyperKeyStatus()
     }
 
