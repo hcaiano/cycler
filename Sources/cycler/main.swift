@@ -48,12 +48,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two live instances fight over the same Carbon hotkeys (one hides an app, the other
-        // immediately re-activates it — the toggle "never closes"). The newcomer defers to the
-        // incumbent, which already owns the hotkeys and any hidutil mapping.
+        // immediately re-activates it — the toggle "never closes"). Election is deterministic —
+        // the older launch wins, lower pid breaks ties — so a same-wave double launch (e.g.
+        // duplicate login items) can never make BOTH copies exit.
         if let bundleID = Bundle.main.bundleIdentifier {
-            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-                .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
-            if let incumbent = others.first {
+            let myPID = ProcessInfo.processInfo.processIdentifier
+            let myLaunch = NSRunningApplication.current.launchDate ?? .distantPast
+            let incumbent = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .filter { $0.processIdentifier != myPID }
+                .first { other in
+                    let otherLaunch = other.launchDate ?? .distantPast
+                    return otherLaunch < myLaunch
+                        || (otherLaunch == myLaunch && other.processIdentifier < myPID)
+                }
+            if let incumbent {
                 log.warning("another Cycler instance is already running (pid \(incumbent.processIdentifier, privacy: .public)); exiting")
                 NSApp.terminate(nil)
                 return
