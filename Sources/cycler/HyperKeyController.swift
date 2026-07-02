@@ -452,6 +452,9 @@ final class HyperKeyController {
     }
 
     private static func clearKnownOwnedMappingAsync() {
+        // Same exit discipline as the apply path: the atexit drain must be installed before
+        // queueing, so a quit right after a startup/disable-triggered clear still runs it.
+        installAtexit()
         hidutilQueue.async {
             _ = clearKnownOwnedMapping()
         }
