@@ -223,6 +223,12 @@ final class HyperKeyController {
             Self.setOwnsCapsLockMapping(true)
             Self.clearOnExit = true
             Self.installAtexit()
+        } else if Self.ownsCapsLockMapping {
+            // Reusing a mapping a previous run created (crash recovery): arm exit cleanup here
+            // on the queue, not only in the later main-queue completion, so quitting before
+            // that completion runs still clears the remap.
+            Self.clearOnExit = true
+            Self.installAtexit()
         }
         return .ready(createdMapping: createdMapping)
     }
