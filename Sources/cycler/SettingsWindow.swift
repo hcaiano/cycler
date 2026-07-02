@@ -270,20 +270,44 @@ final class SettingsModel: ObservableObject {
         }
         rows[idx].keyCode = keyCode
         rows[idx].modifiers = mods
-        stopRecording(); apply()
+        let reverseCollision = reverseShortcutCollision(for: id, keyCode: keyCode, modifiers: mods)
+        stopRecording()
+        if apply(), let reverseCollision {
+            alert = reverseCollisionWarning(recordedKeyCode: keyCode, recordedModifiers: mods, source: reverseCollision)
+        }
         return true
     }
 
     /// Persist only complete rows (app + shortcut) and live-reload hotkeys; native apps apply
     /// immediately, and an incomplete row stays visible until its shortcut is recorded.
-    private func apply() {
+    @discardableResult private func apply() -> Bool {
         let config = CyclerConfig(bindings: rows.compactMap(\.binding), hyperKey: hyperKey)
             .coalescingDuplicateShortcuts()
         do {
             try ctx.saveConfig(config)
             hyperKeyStatus = ctx.hyperKeyStatus()
+            return true
         }
-        catch { alert = AlertItem(title: "Couldn’t save your shortcuts.", message: error.localizedDescription) }
+        catch {
+            alert = AlertItem(title: "Couldn’t save your shortcuts.", message: error.localizedDescription)
+            return false
+        }
+    }
+
+    private func reverseShortcutCollision(for rowID: UUID, keyCode: Int, modifiers: UInt32) -> Row? {
+        guard modifiers & UInt32(shiftKey) != 0 else { return nil }
+        let generatedForwardModifiers = modifiers & ~UInt32(shiftKey)
+        return rows.first {
+            $0.id != rowID && $0.keyCode == keyCode && $0.modifiers == generatedForwardModifiers
+        }
+    }
+
+    private func reverseCollisionWarning(recordedKeyCode: Int, recordedModifiers: UInt32, source: Row) -> AlertItem {
+        let recorded = ShortcutKit.display(keyCode: recordedKeyCode, modifiers: recordedModifiers)
+        let sourceShortcut = ShortcutKit.display(keyCode: recordedKeyCode, modifiers: recordedModifiers & ~UInt32(shiftKey))
+        return AlertItem(
+            title: "Reverse shortcut will be skipped.",
+            message: "\(recorded) is the generated reverse shortcut for \(source.title) (\(sourceShortcut)). Cycler saved it, but that reverse shortcut will not be registered.")
     }
 
     private func merge(rowID sourceID: UUID, into targetID: UUID) {
