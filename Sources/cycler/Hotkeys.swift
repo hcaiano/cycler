@@ -3,12 +3,13 @@ import Carbon.HIToolbox
 
 /// Global hotkeys via Carbon RegisterEventHotKey. Zero deps, no event tap / Input
 /// Monitoring. We register with raw Carbon modifier masks (not NSEvent flags).
+@MainActor
 final class HotkeyManager {
     static let shared = HotkeyManager()
 
     /// Hyperkey = ⌃⌥⇧⌘. Carbon masks, OR'd. (Karabiner/hidutil usually produces this
     /// from Caps Lock; we just listen for the 4-modifier combo.)
-    static let hyper = ShortcutKit.hyper
+    nonisolated static let hyper = ShortcutKit.hyper
 
     private var actions: [UInt32: () -> Void] = [:]
     private var refs: [EventHotKeyRef?] = []
@@ -65,7 +66,11 @@ final class HotkeyManager {
                     event, EventParamName(kEventParamDirectObject),
                     EventParamType(typeEventHotKeyID), nil,
                     MemoryLayout<EventHotKeyID>.size, nil, &hkID)
-                HotkeyManager.shared.actions[hkID.id]?()
+                // Carbon delivers application-target events on the main event loop; the C
+                // callback just can't prove it to the compiler.
+                MainActor.assumeIsolated {
+                    HotkeyManager.shared.actions[hkID.id]?()
+                }
                 return noErr
             },
             1, &spec, nil, nil)

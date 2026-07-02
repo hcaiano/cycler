@@ -3,6 +3,7 @@ import AppKit
 /// A small, non-activating window switcher shown while cycling an app's windows: the app, plus the
 /// list of its windows with the current one highlighted, so you can see where the next press lands.
 /// It never becomes key/main, so it cannot steal focus from the app being cycled.
+@MainActor
 final class CycleHUD {
     static let shared = CycleHUD()
 
@@ -146,8 +147,10 @@ final class CycleHUD {
             ctx.duration = 0.14
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
-            guard let self, self.generation == gen else { return }
-            self.panel.orderOut(nil)
+            MainActor.assumeIsolated { // AppKit animation completions arrive on the main thread
+                guard let self, self.generation == gen else { return }
+                self.panel.orderOut(nil)
+            }
         }
     }
 

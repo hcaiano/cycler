@@ -1,6 +1,9 @@
 import AppKit
 import ApplicationServices
+import os
 import CyclerCore
+
+private let log = Logger(subsystem: "com.caiano.cycler", category: "activator")
 
 @_silgen_name("_AXUIElementGetWindow")
 private func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -14,6 +17,7 @@ private func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePo
 /// order via the pure `WindowCycle` order, wrapping around. Window focus comes from the
 /// Accessibility API, so the app must be Accessibility-trusted (the menu surfaces this when it
 /// isn't). A bound app that is not running yet is launched and activated on first press.
+@MainActor
 final class AppActivator {
     static let shared = AppActivator()
 
@@ -31,7 +35,7 @@ final class AppActivator {
         }
 
         guard AXIsProcessTrusted() else {
-            FileHandle.standardError.write(Data("Cycler: Accessibility not granted; cannot cycle windows.\n".utf8))
+            log.error("Accessibility not granted; cannot cycle windows.")
             return
         }
 
@@ -121,8 +125,7 @@ final class AppActivator {
             app.hide()
         case .none:
             let label = bundleIdentifiers.joined(separator: ", ")
-            FileHandle.standardError.write(Data(
-                "Cycler: no installed apps found for group \(label).\n".utf8))
+            log.error("no installed apps found for group \(label, privacy: .public).")
         }
     }
 
@@ -283,14 +286,14 @@ final class AppActivator {
 
     private static func launch(bundleIdentifier: String) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            FileHandle.standardError.write(Data("Cycler: no installed app found for \(bundleIdentifier).\n".utf8))
+            log.error("no installed app found for \(bundleIdentifier, privacy: .public).")
             return
         }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
             if let error {
-                FileHandle.standardError.write(Data("Cycler: could not launch \(bundleIdentifier): \(error)\n".utf8))
+                log.error("could not launch \(bundleIdentifier, privacy: .public): \(error, privacy: .public)")
             }
         }
     }
