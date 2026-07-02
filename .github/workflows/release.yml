@@ -22,7 +22,7 @@ concurrency:
 jobs:
   release:
     name: Build, notarize, and publish
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 90
 
     steps:
@@ -31,6 +31,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           fetch-depth: 0
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.5.app/Contents/Developer
 
       - name: Resolve release metadata
         id: metadata
