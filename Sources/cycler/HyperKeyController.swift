@@ -1,7 +1,13 @@
 import CoreGraphics
 import CyclerCore
 import Foundation
+import os
 
+private let log = Logger(subsystem: "com.caiano.cycler", category: "hyperkey")
+
+/// NOT @MainActor: hidutil work runs on `hidutilQueue` with completions hopped back to main,
+/// so this class manages its own threading. All instance state is only touched on the main
+/// thread (apply/stop from AppDelegate, the event tap on the main run loop).
 final class HyperKeyController {
     enum State: Equatable {
         case disabled
@@ -15,6 +21,7 @@ final class HyperKeyController {
     private static let ownsCapsLockMappingKey = "CyclerOwnsCapsLockToF18Mapping"
     private static let inputMonitoringBlockedMessage = "Input Monitoring permission required"
     private static let syntheticEventMarker: Int64 = 0x4359_4850 // "CYHP"
+    private static let hidutilQueue = DispatchQueue(label: "com.caiano.cycler.hidutil")
     private static var clearOnExit = false
     private static var installedAtexit = false
 
@@ -28,7 +35,17 @@ final class HyperKeyController {
         }
     }
 
-    private(set) var state: State = .disabled
+    /// Fired on the main thread whenever `state` settles — `apply()` resolves asynchronously
+    /// (hidutil runs on a background queue), so the menu must refresh on this callback rather
+    /// than by reading `state` right after `apply()` returns.
+    var onStateChange: ((State) -> Void)?
+
+    private(set) var state: State = .disabled {
+        didSet {
+            guard oldValue != state else { return }
+            onStateChange?(state)
+        }
+    }
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var triggerDown = false
@@ -37,6 +54,7 @@ final class HyperKeyController {
     private var includeShift = true
     private var activeTrigger: TriggerKey?
     private var triggerKeyCode: Int64 = 79
+    private var hidutilOperationID = 0
 
     var menuStatus: String? {
         switch state {
@@ -65,17 +83,18 @@ final class HyperKeyController {
     }
 
     func apply(_ settings: HyperKeySettings) {
+        let operationID = nextHidutilOperationID()
         guard settings.enabled else {
-            stop()
-            _ = Self.clearKnownOwnedMapping()
+            stop(invalidatingPending: false)
+            Self.clearKnownOwnedMappingAsync()
             state = .disabled
             return
         }
 
         // Raycast only matters when Cycler also wants Caps Lock — F18/F19/F20 never collide with it.
         if settings.triggerKey.needsCapsLockRemap, Self.raycastCapsHyperEnabled() {
-            stop()
-            _ = Self.clearKnownOwnedMapping()
+            stop(invalidatingPending: false)
+            Self.clearKnownOwnedMappingAsync()
             state = .blocked("Raycast is using Caps Lock")
             return
         }
@@ -84,15 +103,10 @@ final class HyperKeyController {
         // it created in this or a previous crashed run. A user-owned CapsLock->F18 mapping has the
         // same shape, so shape alone must not be treated as ownership.
         if !settings.triggerKey.needsCapsLockRemap {
-            _ = Self.clearKnownOwnedMapping()
+            Self.clearKnownOwnedMappingAsync()
         }
 
-        switch start(trigger: settings.triggerKey, includeShift: settings.includeShift) {
-        case .started:
-            state = .active
-        case .blocked(let message):
-            state = .blocked(message)
-        }
+        start(trigger: settings.triggerKey, includeShift: settings.includeShift, operationID: operationID)
     }
 
     private enum StartResult {
@@ -100,26 +114,56 @@ final class HyperKeyController {
         case blocked(String)
     }
 
-    private func start(trigger: TriggerKey, includeShift: Bool) -> StartResult {
+    private enum MappingResult {
+        case ready(createdMapping: Bool)
+        case blocked(String)
+    }
+
+    private func nextHidutilOperationID() -> Int {
+        hidutilOperationID += 1
+        return hidutilOperationID
+    }
+
+    private func start(trigger: TriggerKey, includeShift: Bool, operationID: Int) {
         // A live tap bound to a different trigger must be torn down so we re-apply the right mapping
         // and watch the right keycode; same-trigger reconfig only needs the live includeShift update.
         if tap != nil, activeTrigger != trigger {
-            stop()
+            stop(invalidatingPending: false)
         }
         self.includeShift = includeShift
 
         guard Self.ensureListenEventAccess() else {
-            if tap != nil { stop() }
-            return .blocked(Self.inputMonitoringBlockedMessage)
+            if tap != nil { stop(invalidatingPending: false) }
+            state = .blocked(Self.inputMonitoringBlockedMessage)
+            return
         }
 
         if trigger.needsCapsLockRemap {
-            if let blocked = ensureCapsLockMapping() {
-                if tap != nil { stop() }
-                return .blocked(blocked)
+            Self.ensureCapsLockMappingAsync { [weak self] result in
+                guard let self, self.hidutilOperationID == operationID else { return }
+                switch result {
+                case .ready(let createdMapping):
+                    if createdMapping || Self.ownsCapsLockMapping {
+                        self.didApplyMapping = true
+                        if createdMapping {
+                            Self.setOwnsCapsLockMapping(true)
+                        }
+                        Self.clearOnExit = true
+                        Self.installAtexit()
+                    }
+                    self.finishStart(self.startTap(trigger: trigger))
+                case .blocked(let message):
+                    if self.tap != nil { self.stop(invalidatingPending: false) }
+                    self.state = .blocked(message)
+                }
             }
+            return
         }
 
+        finishStart(startTap(trigger: trigger))
+    }
+
+    private func startTap(trigger: TriggerKey) -> StartResult {
         if tap != nil {
             return .started
         }
@@ -141,7 +185,7 @@ final class HyperKeyController {
             callback: hyperKeyControllerTapCallback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
-            stop()
+            stop(invalidatingPending: false)
             return .blocked("CGEvent.tapCreate failed")
         }
 
@@ -155,31 +199,48 @@ final class HyperKeyController {
         return .started
     }
 
-    private func ensureCapsLockMapping() -> String? {
+    private func finishStart(_ result: StartResult) {
+        switch result {
+        case .started:
+            state = .active
+        case .blocked(let message):
+            state = .blocked(message)
+        }
+    }
+
+    private static func ensureCapsLockMapping() -> MappingResult {
         let mapping = Self.currentMapping()
         let mappingIsOurs = Self.isMappingOurs(mapping)
         guard Self.isMappingEmpty(mapping) || mappingIsOurs else {
-            return "existing hidutil UserKeyMapping is not Cycler's CapsLock->F18 mapping"
+            return .blocked("existing hidutil UserKeyMapping is not Cycler's CapsLock->F18 mapping")
         }
         var createdMapping = false
         if !mappingIsOurs {
             guard Self.applyCapsLockToF18() else {
-                return "hidutil failed to apply CapsLock->F18"
+                return .blocked("hidutil failed to apply CapsLock->F18")
             }
             createdMapping = true
-        }
-        if createdMapping || Self.ownsCapsLockMapping {
-            didApplyMapping = true
-            if createdMapping {
-                Self.setOwnsCapsLockMapping(true)
-            }
+            Self.setOwnsCapsLockMapping(true)
+            Self.clearOnExit = true
+            Self.installAtexit()
+        } else if Self.ownsCapsLockMapping {
+            // Reusing a mapping a previous run created (crash recovery): arm exit cleanup here
+            // on the queue, not only in the later main-queue completion, so quitting before
+            // that completion runs still clears the remap.
             Self.clearOnExit = true
             Self.installAtexit()
         }
-        return nil
+        return .ready(createdMapping: createdMapping)
     }
 
     func stop() {
+        stop(invalidatingPending: true)
+    }
+
+    private func stop(invalidatingPending: Bool) {
+        if invalidatingPending {
+            _ = nextHidutilOperationID()
+        }
         releaseSyntheticModifiers()
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
@@ -193,9 +254,8 @@ final class HyperKeyController {
         activeTrigger = nil
 
         if didApplyMapping {
-            _ = Self.clearKnownOwnedMapping()
             didApplyMapping = false
-            Self.clearOnExit = false
+            Self.clearKnownOwnedMappingAsync()
         }
         if state != .disabled {
             state = .disabled
@@ -348,7 +408,7 @@ final class HyperKeyController {
         """
         let result = runHidutil(arguments: ["property", "--set", json])
         if result.status != 0 {
-            FileHandle.standardError.write(Data("Cycler HyperKey: hidutil apply failed \(result.status): \(result.error)\n".utf8))
+            log.error("hidutil apply failed \(result.status, privacy: .public): \(result.error, privacy: .public)")
             return false
         }
         return true
@@ -358,7 +418,7 @@ final class HyperKeyController {
         guard isMappingOurs(currentMapping()) else { return false }
         let result = runHidutil(arguments: ["property", "--set", #"{"UserKeyMapping":[]}"#])
         if result.status != 0 {
-            FileHandle.standardError.write(Data("Cycler HyperKey: hidutil clear failed \(result.status): \(result.error)\n".utf8))
+            log.error("hidutil clear failed \(result.status, privacy: .public): \(result.error, privacy: .public)")
             return false
         }
         return true
@@ -377,6 +437,27 @@ final class HyperKeyController {
             clearOnExit = false
         }
         return cleared
+    }
+
+    private static func ensureCapsLockMappingAsync(completion: @escaping (MappingResult) -> Void) {
+        // Install the exit hook BEFORE queueing: if the process exits while the remap is still
+        // in flight, atexit must already exist to drain the queue and clean up.
+        installAtexit()
+        hidutilQueue.async {
+            let result = ensureCapsLockMapping()
+            DispatchQueue.main.async {
+                completion(result)
+            }
+        }
+    }
+
+    private static func clearKnownOwnedMappingAsync() {
+        // Same exit discipline as the apply path: the atexit drain must be installed before
+        // queueing, so a quit right after a startup/disable-triggered clear still runs it.
+        installAtexit()
+        hidutilQueue.async {
+            _ = clearKnownOwnedMapping()
+        }
     }
 
     private static var ownsCapsLockMapping: Bool {
@@ -424,6 +505,11 @@ final class HyperKeyController {
         guard !installedAtexit else { return }
         installedAtexit = true
         atexit {
+            // Drain in-flight hidutil work first: quitting right after enabling the hyper key
+            // must wait for the remap (and its ownership recording) to finish, or the mapping
+            // would outlive the process with no cleanup path. The queue never blocks on main,
+            // so this cannot deadlock.
+            HyperKeyController.hidutilQueue.sync {}
             if HyperKeyController.clearOnExit {
                 _ = HyperKeyController.clearKnownOwnedMapping()
             }

@@ -20,6 +20,8 @@
 	<string>5</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
+	<key>LSUIElement</key>
+	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Cycler</string>
 	<key>SUEnableAutomaticChecks</key>

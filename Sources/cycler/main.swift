@@ -1,9 +1,14 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import os
 import ServiceManagement
 import CyclerCore
 import Sparkle
+
+/// Unified logging: `log stream --predicate 'subsystem == "com.caiano.cycler"'`. stderr of a
+/// login-item agent goes nowhere, so diagnostics must land in the system log to be findable.
+private let log = Logger(subsystem: "com.caiano.cycler", category: "app")
 
 private struct HotkeyCombo: Hashable {
     var keyCode: Int
@@ -20,6 +25,7 @@ private struct FailedHotkey {
 
 /// Minimal menu-bar agent: loads the per-app bindings, registers their global hotkeys, and on
 /// each press jumps to the bound app / cycles its windows (see AppActivator).
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var config = CyclerConfig()
@@ -41,6 +47,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Two live instances fight over the same Carbon hotkeys (one hides an app, the other
+        // immediately re-activates it — the toggle "never closes"). Election is deterministic —
+        // the older launch wins, lower pid breaks ties — so a same-wave double launch (e.g.
+        // duplicate login items) can never make BOTH copies exit.
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let myPID = ProcessInfo.processInfo.processIdentifier
+            let myLaunch = NSRunningApplication.current.launchDate ?? .distantPast
+            let incumbent = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .filter { $0.processIdentifier != myPID }
+                .first { other in
+                    let otherLaunch = other.launchDate ?? .distantPast
+                    return otherLaunch < myLaunch
+                        || (otherLaunch == myLaunch && other.processIdentifier < myPID)
+                }
+            if let incumbent {
+                log.warning("another Cycler instance is already running (pid \(incumbent.processIdentifier, privacy: .public)); exiting")
+                NSApp.terminate(nil)
+                return
+            }
+        }
         NSApp.setActivationPolicy(.accessory) // agent at rest: no Dock icon until Settings opens.
         NotificationCenter.default.addObserver(
             self,
@@ -48,6 +74,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didBecomeActiveNotification,
             object: nil)
         _ = AppUpdater.shared  // start Sparkle's scheduled background update checks
+        // apply() resolves asynchronously (hidutil on a background queue): refresh the menu when
+        // the hyper-key state actually settles, not just when applyHyperKeySettings() returns.
+        hyperKeyController.onStateChange = { [weak self] state in
+            if case .blocked(let message) = state {
+                log.error("HyperKey blocked: \(message, privacy: .public)")
+            }
+            self?.buildStatusItem()
+            self?.settingsWindowController?.refreshHyperKeyStatus()
+        }
         reloadConfig()
         registerHotkeys()
         applyHyperKeySettings()
@@ -74,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             config = try CyclerConfig.decode(data).coalescingDuplicateShortcuts()
         } catch {
             // Malformed file: surface it, keep an empty config, do NOT overwrite the file.
-            FileHandle.standardError.write(Data("bindings file could not be loaded (left untouched): \(error)\n".utf8))
+            log.error("bindings file could not be loaded (left untouched): \(error, privacy: .public)")
             config = CyclerConfig()
             configLoadError = true
         }
@@ -184,10 +219,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func applyHyperKeySettings() {
+        // Blocked-state logging and the menu refresh happen in onStateChange: apply() is
+        // asynchronous, so state read here would be stale.
         hyperKeyController.apply(config.hyperKey)
-        if case .blocked(let message) = hyperKeyController.state {
-            FileHandle.standardError.write(Data("Cycler HyperKey blocked: \(message)\n".utf8))
-        }
     }
 
     private func installHyperKeySignalCleanup() {
@@ -218,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard failedHotkeyRetryTimer == nil else { return }
         failedHotkeyRetryTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
-            self?.retryFailedHotkeys()
+            MainActor.assumeIsolated { self?.retryFailedHotkeys() } // Timer fires on the main run loop
         }
     }
 
@@ -243,8 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func logHotkeyFailure(_ failure: FailedHotkey) {
         let combo = ShortcutKit.display(keyCode: failure.keyCode, modifiers: failure.modifiers)
         let direction = failure.generatedReverse ? " reverse" : ""
-        FileHandle.standardError.write(Data(
-            "RegisterEventHotKey failed (\(failure.status)) for\(direction) \(failure.label) \(combo) key \(failure.keyCode)\n".utf8))
+        log.error("RegisterEventHotKey failed (\(failure.status, privacy: .public)) for\(direction, privacy: .public) \(failure.label, privacy: .public) \(combo, privacy: .public) key \(failure.keyCode, privacy: .public)")
     }
 
     // MARK: - Accessibility watch
@@ -259,11 +292,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSNotification.Name("com.apple.accessibility.api"), object: nil)
         guard !lastTrusted else { return }
         trustTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            self.accessibilityMaybeChanged()
-            self.trustPollTicks += 1
-            if self.trustTimer != nil, self.trustPollTicks >= 80 { // ~120s, then rely on the notification
-                self.trustTimer?.invalidate(); self.trustTimer = nil
+            MainActor.assumeIsolated { // Timer fires on the main run loop
+                guard let self else { return }
+                self.accessibilityMaybeChanged()
+                self.trustPollTicks += 1
+                if self.trustTimer != nil, self.trustPollTicks >= 80 { // ~120s, then rely on the notification
+                    self.trustTimer?.invalidate(); self.trustTimer = nil
+                }
             }
         }
     }
@@ -415,7 +450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            FileHandle.standardError.write(Data("launch-at-login toggle failed: \(error)\n".utf8))
+            log.error("launch-at-login toggle failed: \(error, privacy: .public)")
         }
         buildStatusItem()
     }
@@ -447,7 +482,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.run()
+// Top-level code is not MainActor-isolated in Swift 5 mode, but the bootstrap factually runs on
+// the main thread. `delegate` stays alive for the whole app: NSApplication.delegate is unsafe
+// unretained, and run() only returns at process exit.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.run()
+}
