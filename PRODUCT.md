@@ -2,43 +2,26 @@
 
 ## Register
 
-product
+brand
 
 ## Users
-
-Cycler is for macOS keyboard-first users who keep several app windows open and want fast,
-predictable app/window navigation without using the Dock, Mission Control, or the mouse.
+Mac power users, developers, and keyboard-centric professionals who want fast, predictable window switching without relying on the Dock or Mission Control.
 
 ## Product Purpose
-
-Cycler binds shortcuts to apps. A single-app shortcut jumps to the app and then cycles that
-app's windows. A multi-app shortcut groups related apps under one key and cycles between the
-apps in the configured order.
-
-Success means the shortcut behavior is easy to predict, fast to build into muscle memory, and
-configurable from a native macOS settings window.
+Cycler is a macOS menu-bar utility. Bind a hotkey to an app: first press jumps to it, repeat presses cycle that app's windows. Success looks like a clean, professional landing page that converts visitors and stands out on Product Hunt and the App Store.
 
 ## Brand Personality
-
-Quiet, precise, utilitarian. Cycler should feel like a small native Mac utility: clear,
-trustworthy, and out of the way.
+Premium, native macOS, precise, professional, dynamic. Core brand color is orange.
 
 ## Anti-references
-
-Avoid marketing-style settings, decorative UI, clever but hidden behavior, nonstandard controls,
-and configuration that feels accidental. App groups must look intentional, not like duplicate
-shortcut rows that happened to share a key.
+"AI slop" - no generic AI defaults (like cream/beige backgrounds, tiny uppercase tracked eyebrows, or side-stripe borders). Not a generic SaaS template.
 
 ## Design Principles
-
-- Preserve the simple mental model: one shortcut row has one clear behavior.
-- Prefer native macOS controls and familiar Settings patterns over bespoke UI.
-- Keep configuration compact, readable, and immediately applied.
-- Make order visible when order affects behavior.
-- Keep advanced behavior explicit instead of hidden behind state-dependent shortcuts.
+- **Show, don't tell:** Use animations or clear visuals to demonstrate the cycling mechanic.
+- **Premium craft:** Attention to detail, feeling of a high-quality native Mac app.
+- **Bold yet functional:** Use the orange brand color deliberately, creating a striking yet not overwhelming experience.
 
 ## Accessibility & Inclusion
-
-Use system fonts, system control states, clear focusable controls, SF Symbols where appropriate,
-and labels/help text for icon-only actions. Respect reduced-motion expectations by avoiding
-decorative motion in Settings.
+- High contrast text for readability.
+- Reduced motion alternatives for animations.
+- Semantic HTML and full keyboard accessibility.

@@ -3,32 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cycler · App and window shortcuts for macOS</title>
-  <meta name="description" content="Cycler is a free, open-source macOS menu-bar utility. Bind shortcuts to apps, cycle an app's windows, or group related apps under one key. Keyboard-only navigation, no Dock or Mission Control.">
+  <title>Cycler — Mac Window Switcher &amp; App Hotkey Launcher</title>
+  <meta name="description" content="Free Mac window switcher. Bind a hotkey to any app: press to launch, press again to cycle its windows. Open-source, native macOS 13+.">
   <link rel="canonical" href="https://cycler.caiano.com/">
-  <meta name="theme-color" content="#F2580E">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="color-scheme" content="dark">
 
-  <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cycler.caiano.com/">
-  <meta property="og:title" content="Cycler · App and window shortcuts for macOS">
-  <meta property="og:description" content="Bind shortcuts to apps, cycle windows, or group related apps under one key. A tiny, native macOS menu-bar utility.">
+  <meta property="og:title" content="Cycler — Mac Window Switcher &amp; App Hotkey Launcher">
+  <meta property="og:description" content="Bind a hotkey to an app: press to jump, press again to cycle its windows. A fast, native macOS menu-bar utility. Free and open source.">
   <meta property="og:image" content="https://cycler.caiano.com/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Cycler HUD reading 'Browser · 2 / 4' beside a Hyper + C keycap on a dark macOS desktop.">
   <meta property="og:site_name" content="Cycler">
 
-  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Cycler · App and window shortcuts for macOS">
-  <meta name="twitter:description" content="Bind shortcuts to apps, cycle windows, or group related apps under one key. Native macOS, lives in the menu bar.">
+  <meta name="twitter:title" content="Cycler — Mac Window Switcher &amp; App Hotkey Launcher">
+  <meta name="twitter:description" content="Bind a hotkey to an app: press to jump, press again to cycle its windows. Native macOS, free and open source.">
   <meta name="twitter:image" content="https://cycler.caiano.com/assets/og.png">
+  <meta name="twitter:image:alt" content="The Cycler HUD reading 'Browser · 2 / 4' beside a Hyper + C keycap on a dark macOS desktop.">
 
-  <!-- Icons -->
-  <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
 
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="preconnect" href="https://github.com">
+  <link rel="stylesheet" href="./styles.css">
 
   <script type="application/ld+json">
   {
@@ -39,167 +40,313 @@
     "operatingSystem": "macOS 13.0 or later",
     "url": "https://cycler.caiano.com/",
     "downloadUrl": "https://github.com/hcaiano/cycler/releases/latest",
-    "description": "A free macOS menu-bar utility. Bind shortcuts to apps, cycle windows, or group related apps under one key.",
+    "softwareVersion": "0.2.0",
+    "description": "A free macOS menu-bar utility. Bind a hotkey to an app to jump to it, then press again to cycle that app's windows one at a time.",
+    "featureList": [
+      "Bind a hotkey to any app",
+      "Press again to cycle that app's windows",
+      "Shift to reverse, launch if the app is closed",
+      "Focus-preserving HUD shows your position",
+      "Group apps behind a single hotkey"
+    ],
     "image": "https://cycler.caiano.com/assets/og.png",
+    "author": { "@type": "Person", "name": "Henrique Caiano", "url": "https://caiano.com" },
+    "publisher": { "@type": "Person", "name": "Henrique Caiano" },
     "license": "https://github.com/hcaiano/cycler/blob/main/LICENSE",
+    "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Isn't this just Cmd-backtick?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Cmd-backtick only cycles windows of the app you're already in, and only while it stays frontmost. Cycler binds a dedicated key to a specific app — so one keystroke takes you there from anywhere and then walks its windows. Predictable, app-by-app, with a HUD so you can see the cycle." }
+      },
+      {
+        "@type": "Question",
+        "name": "What permissions does it need?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Just Accessibility, so it can bring windows forward on your behalf. macOS asks once on first launch. No network access, no file access, nothing else." }
+      },
+      {
+        "@type": "Question",
+        "name": "Is it really free?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Free and open source under the MIT license. No account, no trial, no upsell." }
+      },
+      {
+        "@type": "Question",
+        "name": "Which macOS versions are supported?",
+        "acceptedAnswer": { "@type": "Answer", "text": "macOS 13 (Ventura) and later, on both Apple silicon and Intel." }
+      },
+      {
+        "@type": "Question",
+        "name": "Will it slow my Mac down?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. Cycler is a few megabytes of native code that idles in your menu bar and only does work when you press a key. No background indexing, no daemons, no telemetry." }
+      },
+      {
+        "@type": "Question",
+        "name": "What's Hyper?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Hyper is a single modifier that stands in for Cmd + Ctrl + Option + Shift pressed together — a combo nothing else uses, which makes it ideal for app hotkeys. Many people remap Caps Lock to it. Cycler works with any shortcut, so use Hyper or roll your own." }
+      }
+    ]
   }
   </script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="inner">
-      <a class="brand" href="/">
-        <img src="/assets/icon.png" alt="" width="28" height="28">
-        <span>Cycler</span>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Cycler home">
+        <img src="./assets/icon.png" alt="" width="30" height="30">
+        <span class="brand-name">Cycler</span>
       </a>
-      <div class="header-actions">
-        <a class="ghlink" href="https://github.com/hcaiano/cycler" rel="noopener">GitHub</a>
-        <a class="btn btn-primary btn-sm" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">Download</a>
-      </div>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-link" href="#how">How it works</a>
+        <a class="nav-link" href="#faq">FAQ</a>
+        <a class="nav-link" href="https://github.com/hcaiano/cycler" rel="noopener">GitHub</a>
+        <a class="button button-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">Download</a>
+      </nav>
     </div>
   </header>
 
-  <main>
+  <main class="main" id="main">
+
+    <!-- HERO -->
     <section class="hero">
-      <img class="hero-icon" src="/assets/icon.png" alt="Cycler app icon" width="96" height="96">
-      <h1>Jump to an app and cycle its windows. Group apps under one key.</h1>
-      <p class="lede">
-        Bind a shortcut to an app. Press it to jump there, press it again to step through that
-        app's windows. Bind several apps to one key when you use them as a group.
-      </p>
-      <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">
-          Download for Mac
-        </a>
-        <a class="btn btn-ghost" href="https://github.com/hcaiano/cycler" rel="noopener">View on GitHub</a>
-      </div>
-      <p class="fineprint">Requires macOS 13 or later.</p>
-
-      <figure class="hero-shot" aria-label="Cycling through an app's windows">
-        <div class="stage">
-          <span class="wcard wcard-3" aria-hidden="true"></span>
-          <span class="wcard wcard-2" aria-hidden="true"></span>
-          <span class="wcard wcard-1">
-            <span class="wcard-bar" aria-hidden="true"><i></i><i></i><i></i></span>
-          </span>
-          <span class="hud" aria-hidden="true">
-            <span class="hud-icon"></span>
-            <span class="hud-title">Work · Docs</span>
-            <span class="hud-pos">2 / 4</span>
-          </span>
-        </div>
-        <figcaption>Press again and the next window comes forward, with a HUD of where you are.</figcaption>
-      </figure>
-    </section>
-
-    <section class="features" aria-label="What Cycler does">
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>One key per app</h2>
-          <p>Give each app a shortcut: Hyper&nbsp;+&nbsp;1 for Chrome, Hyper&nbsp;+&nbsp;2 for your
-            editor. Press it and you're there, whatever was in front.</p>
-        </div>
-        <div class="feature-art">
-          <div class="keycaps" aria-hidden="true">
-            <span class="cap is-active">⌃⌥⇧⌘<b>1</b></span>
-            <span class="cap">⌃⌥⇧⌘<b>2</b></span>
-            <span class="cap">⌃⌥⇧⌘<b>3</b></span>
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <h1 class="headline">One key per app.</h1>
+          <p class="subheadline">Tap to jump, tap again to cycle its windows. No Dock, no Mission Control, no hunting.</p>
+          <div class="hero-actions">
+            <a class="button button-large button-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">Download for macOS</a>
+            <a class="button button-large" href="https://github.com/hcaiano/cycler" rel="noopener">View on GitHub</a>
           </div>
+          <p class="requirements">Free and open source · macOS 13+ · Apple silicon &amp; Intel</p>
         </div>
-      </div>
 
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>Cycle its windows</h2>
-          <p>Press the same key again to go to the next window, then the next, wrapping back to the
-            first.</p>
-        </div>
-        <div class="feature-art">
-          <div class="ring" aria-hidden="true">
-            <span class="dot d1 is-active"></span>
-            <span class="dot d2"></span>
-            <span class="dot d3"></span>
-            <span class="dot d4"></span>
-            <span class="ring-arrow">↻</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>Group apps under one key</h2>
-          <p>Bind one shortcut to several apps. Press it to move between them in the order you
-            choose. If one isn't open yet, the first press launches it.</p>
-        </div>
-        <div class="feature-art">
-          <div class="group-flow" aria-hidden="true">
-            <span class="cap is-active">⌃⌥⇧⌘<b>1</b></span>
-            <span class="flow-arrow">→</span>
-            <span class="app-strip">
-              <span class="app-square is-active"></span>
-              <span class="app-square"></span>
-              <span class="app-square"></span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>See where you are</h2>
-          <p>A small overlay shows the window's title and your spot in the cycle
-            (<span class="mono">2 / 4</span>), then disappears. With Chrome and similar browsers,
-            it shows the profile too, so you can tell Work from Personal.</p>
-        </div>
-        <div class="feature-art">
-          <span class="hud hud-static" aria-hidden="true">
-            <span class="hud-icon"></span>
-            <span class="hud-title">Work · Downloads</span>
-            <span class="hud-pos">3 / 4</span>
-          </span>
-        </div>
-      </div>
-
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>Reverse and launch</h2>
-          <p>Hold Shift to step backward. If the app isn't open yet, the first press launches it.</p>
-        </div>
-        <div class="feature-art">
-          <div class="rev" aria-hidden="true">
-            <span class="rev-key">⇧ +</span>
-            <span class="rev-arrow">↺</span>
+        <!-- HERO VISUAL -->
+        <div class="hero-visual">
+          <div class="hero-motif hero-motif-horizontal">
+            <div class="motif-keys">
+              <kbd class="key">Hyper</kbd>
+              <span class="key-plus">+</span>
+              <kbd class="key key-active">C</kbd>
+            </div>
+            <div class="motif-connector"></div>
+            <div class="motif-hud" aria-hidden="true">
+              <img src="./assets/icon.png" alt="" width="24" height="24" class="motif-icon">
+              <span class="motif-app">Browser</span>
+              <span class="motif-sep">·</span>
+              <span class="motif-count"><span class="motif-pos">2</span> / 4</span>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="steps">
-      <h2>Setup</h2>
-      <ol>
-        <li><strong>Download</strong> Cycler and drag it into Applications.</li>
-        <li><strong>Allow it once</strong> under System Settings → Accessibility, so it can raise
-          your windows.</li>
-        <li><strong>Bind your keys</strong> from the menu bar: pick an app, record a shortcut.</li>
-      </ol>
-      <a class="btn btn-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">
-        Download Cycler
-      </a>
-      <p class="fineprint">
-        Full setup steps are in the
-        <a href="https://github.com/hcaiano/cycler#readme" rel="noopener">README</a>.
-      </p>
+    <!-- ANATOMY OF SPEED (Bento / how it works) -->
+    <section class="bento-section" id="how">
+      <div class="wrap">
+        <p class="problem-line">
+          You know which app you want. You just spent three seconds and a Mission Control swoop
+          finding the right window of it.
+        </p>
+
+        <div class="bento">
+          <article class="cell cell-bind">
+            <div class="cell-head">
+              <h2>Bind a key</h2>
+              <p>Pick an app and assign it a hotkey, like <code>Hyper + C</code> for your browser.</p>
+            </div>
+            <div class="cell-visual" aria-hidden="true">
+              <div class="motif-keys">
+                <kbd class="key">Hyper</kbd>
+                <span class="key-plus">+</span>
+                <kbd class="key">C</kbd>
+              </div>
+            </div>
+          </article>
+
+          <article class="cell cell-jump">
+            <div class="cell-head">
+              <h2>Tap to jump</h2>
+              <p>Press the key and the app snaps to the front, launching it first if it isn't open.</p>
+            </div>
+            <div class="cell-visual cell-jump-visual" aria-hidden="true">
+              <div class="jump-app jump-dim"></div>
+              <div class="jump-app jump-dim"></div>
+              <div class="jump-app jump-active"></div>
+            </div>
+          </article>
+
+          <article class="cell cell-cycle">
+            <div class="cell-head">
+              <h2>Tap again to cycle</h2>
+              <p>Press the same key to move to that app's next window. It wraps around. Shift reverses. Never Cmd-<code>`</code> again.</p>
+            </div>
+            <div class="cell-visual" aria-hidden="true">
+              <div class="motif-hud" style="font-size: 0.95rem; padding: 0.5rem 0.9rem;">
+                <img src="./assets/icon.png" alt="" width="20" height="20" class="motif-icon">
+                <span class="motif-app">Browser</span>
+                <span class="motif-sep">·</span>
+                <span class="motif-count"><span class="motif-pos">2</span> / 4</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- POWER FEATURES -->
+    <section class="features">
+      <div class="wrap">
+        <article class="feature">
+          <div class="feature-copy">
+            <h2>Forward, back, or not-even-open</h2>
+            <p>
+              One tap jumps to the app and launches it if it's closed. Keep tapping to move through
+              its windows; hold <kbd>Shift</kbd> to walk backward. The whole cycle lives on a single key.
+            </p>
+          </div>
+          <div class="feature-visual feature-reverse" aria-hidden="true">
+            <div class="reverse-track">
+              <span class="reverse-dot"></span>
+              <span class="reverse-dot is-active"></span>
+              <span class="reverse-dot"></span>
+              <span class="reverse-dot"></span>
+            </div>
+            <div class="motif-keys">
+              <kbd class="key">⇧</kbd>
+              <span class="key-plus">+</span>
+              <kbd class="key">Hyper&nbsp;+&nbsp;C</kbd>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature feature-reverse-layout">
+          <div class="feature-copy">
+            <h2>One key for a whole set of apps</h2>
+            <p>
+              Group apps that belong together (your editor, terminal, and browser) behind a single
+              hotkey. Tap to move through the group's windows as if they were one app. Fewer keys to
+              remember, more reach per press.
+            </p>
+          </div>
+          <div class="feature-visual" aria-hidden="true">
+            <div class="motif-group">
+              <div class="motif-keys">
+                <kbd class="key">Hyper</kbd>
+                <span class="key-plus">+</span>
+                <kbd class="key">W</kbd>
+              </div>
+              <span class="motif-arrow">→</span>
+              <span class="motif-mono">3 apps</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- INSTALL -->
+    <section class="install" id="install">
+      <div class="wrap install-inner">
+        <div class="install-copy">
+          <h2>Get started in seconds</h2>
+          <ol class="steps">
+            <li>
+              <strong class="step-title">Download Cycler</strong>
+              <p>Grab the latest release, drag it to Applications, and open it.</p>
+            </li>
+            <li>
+              <strong class="step-title">Grant Accessibility access</strong>
+              <p>Cycler needs Accessibility permission to move windows for you. macOS prompts you once — flip the switch and you're set.</p>
+            </li>
+            <li>
+              <strong class="step-title">Bind your first key</strong>
+              <p>Open the menu-bar icon, pick an app, and record a hotkey. Tap it to feel the difference.</p>
+            </li>
+          </ol>
+          <a class="button button-large button-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">Download for macOS</a>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TRUST + FAQ -->
+    <section class="faq-section" id="faq">
+      <div class="wrap faq-inner">
+        <div class="faq-intro">
+          <p class="trust-line">No account, no subscription, no analytics. Just a menu-bar utility that does one thing precisely.</p>
+          <h2>Questions, answered</h2>
+          <p class="faq-sub">Open source under MIT. Native AppKit, no Electron, no telemetry.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary><span class="faq-q">Isn't this just <kbd class="kbd-combo">⌘ `</kbd>?</span></summary>
+            <p>Cmd-<code>`</code> only cycles windows of the app you're already in, and only while it stays frontmost. Cycler binds a dedicated key to a <em>specific</em> app — so one keystroke takes you there from anywhere and then walks its windows. Predictable, app-by-app, with a HUD so you can see the cycle.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What permissions does it need?</summary>
+            <p>Just Accessibility, so it can bring windows forward on your behalf. macOS asks once on first launch. No network access, no file access, nothing else.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is it really free?</summary>
+            <p>Yes. Free and open source under the MIT license. No account, no trial, no upsell.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Which macOS versions are supported?</summary>
+            <p>macOS 13 (Ventura) and later, on both Apple silicon and Intel.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Will it slow my Mac down?</summary>
+            <p>No. Cycler is a few megabytes of native code that idles in your menu bar and only does work when you press a key. No background indexing, no daemons, no telemetry.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What's "Hyper"?</summary>
+            <p>Hyper is a single modifier that stands in for Cmd + Ctrl + Option + Shift pressed together — a combo nothing else uses, which makes it ideal for app hotkeys. Many people remap Caps Lock to it. Cycler works with any shortcut, so use Hyper or roll your own.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="final-cta">
+      <div class="wrap final-cta-inner">
+        <h2>Window switching with muscle memory, not Mission Control.</h2>
+        <a class="button button-large button-primary" href="https://github.com/hcaiano/cycler/releases/latest" rel="noopener">Download for macOS</a>
+        <p class="requirements">Free and open source · macOS 13+ · Apple silicon &amp; Intel</p>
+      </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <p>Cycler is free and open source under the MIT license.</p>
-    <p>
-      <a href="https://github.com/hcaiano/cycler" rel="noopener">GitHub</a>
-      ·
-      Made by <a href="https://caiano.com" rel="noopener">Henrique Caiano</a>
-    </p>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-left">
+        <img src="./assets/icon.png" alt="Cycler" width="24" height="24" class="footer-icon">
+        <div>
+          <p class="footer-tagline">A macOS menu-bar utility for people who'd rather not touch the mouse.</p>
+          <p class="footer-meta">Free and open source · MIT · macOS 13+ · Made on a Mac, built to feel like one.</p>
+        </div>
+      </div>
+      <nav class="footer-right" aria-label="Footer">
+        <a href="https://github.com/hcaiano/cycler/releases/latest" class="footer-link">Download</a>
+        <a href="https://github.com/hcaiano/cycler" class="footer-link">GitHub</a>
+        <a href="https://github.com/hcaiano/cycler/releases" class="footer-link">Releases</a>
+        <a href="https://caiano.com" class="footer-link">By Henrique Caiano</a>
+      </nav>
+    </div>
   </footer>
+  <script>
+    const header = document.querySelector('.header');
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 80) header.classList.add('is-scrolled');
+      else header.classList.remove('is-scrolled');
+    }, { passive: true });
+  </script>
 </body>
 </html>
