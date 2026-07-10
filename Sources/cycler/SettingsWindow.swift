@@ -128,6 +128,7 @@ final class SettingsModel: ObservableObject {
     @Published var alert: AlertItem?
     @Published var hyperKey: HyperKeySettings = .disabled
     @Published var hyperKeyStatus: String?
+    @Published var showMenuBarIcon = true
 
     private let ctx: SettingsContext
     private var monitor: Any?
@@ -150,6 +151,7 @@ final class SettingsModel: ObservableObject {
         }
         hyperKey = config.hyperKey
         hyperKeyStatus = ctx.hyperKeyStatus()
+        showMenuBarIcon = config.showMenuBarIcon
     }
 
     /// Re-sample the hyper-key status. Called when the controller's async apply() settles, so
@@ -236,6 +238,11 @@ final class SettingsModel: ObservableObject {
         apply()
     }
 
+    func setShowMenuBarIcon(_ visible: Bool) {
+        showMenuBarIcon = visible
+        apply()
+    }
+
     func openInputMonitoringSettings() {
         ctx.openInputMonitoringSettings()
     }
@@ -291,7 +298,10 @@ final class SettingsModel: ObservableObject {
     /// Persist only complete rows (app + shortcut) and live-reload hotkeys; native apps apply
     /// immediately, and an incomplete row stays visible until its shortcut is recorded.
     @discardableResult private func apply() -> Bool {
-        let config = CyclerConfig(bindings: rows.compactMap(\.binding), hyperKey: hyperKey)
+        let config = CyclerConfig(
+            bindings: rows.compactMap(\.binding),
+            hyperKey: hyperKey,
+            showMenuBarIcon: showMenuBarIcon)
             .coalescingDuplicateShortcuts()
         do {
             try ctx.saveConfig(config)
@@ -366,6 +376,8 @@ struct SettingsRootView: View {
         TabView {
             ShortcutsTab(model: model)
                 .tabItem { Label("Shortcuts", systemImage: "command") }
+            GeneralTab(model: model)
+                .tabItem { Label("General", systemImage: "gearshape") }
             HyperKeyTab(model: model)
                 .tabItem { Label("Hyper Key", systemImage: "capslock") }
         }
@@ -419,6 +431,25 @@ private struct ShortcutsTab: View {
             }
             .padding(16)
         }
+    }
+}
+
+private struct GeneralTab: View {
+    @ObservedObject var model: SettingsModel
+
+    private var showMenuBarIcon: Binding<Bool> {
+        Binding(get: { model.showMenuBarIcon }, set: { model.setShowMenuBarIcon($0) })
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show Cycler in the menu bar", isOn: showMenuBarIcon)
+            } footer: {
+                Text("When hidden, reopen Cycler from Applications or Spotlight to return to Settings.")
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

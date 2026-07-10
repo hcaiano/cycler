@@ -27,7 +27,7 @@ private struct FailedHotkey {
 /// each press jumps to the bound app / cycles its windows (see AppActivator).
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem!
+    private var statusItem: NSStatusItem?
     private var config = CyclerConfig()
     private var configLoadError = false
     private var failedHotkeys: [FailedHotkey] = []
@@ -80,13 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if case .blocked(let message) = state {
                 log.error("HyperKey blocked: \(message, privacy: .public)")
             }
-            self?.buildStatusItem()
+            self?.refreshStatusItem()
             self?.settingsWindowController?.refreshHyperKeyStatus()
         }
         reloadConfig()
         registerHotkeys()
         applyHyperKeySettings()
-        buildStatusItem()
+        refreshStatusItem()
         startAccessibilityWatch()
         installHyperKeySignalCleanup()
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -173,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func retryHotkeys() {
         HotkeyManager.shared.unregisterAll()
         registerHotkeys()
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     @objc private func reloadBindings() {
@@ -182,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reloadConfig()
         registerHotkeys()
         applyHyperKeySettings()
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     private func saveConfigAndReload(_ newConfig: CyclerConfig) throws {
@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             registerHotkeys()
         }
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     private func applyHyperKeySettings() {
@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func systemDidWake() {
         applyHyperKeySettings()
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     private func updateFailedHotkeyRetryTimer() {
@@ -263,14 +263,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         HotkeyManager.shared.unregisterAll()
         registerHotkeys()
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     @objc private func applicationBecameActive() {
         retryFailedHotkeys()
         if hyperKeyController.needsInputMonitoring {
             applyHyperKeySettings()
-            buildStatusItem()
+            refreshStatusItem()
+        }
+        if !config.showMenuBarIcon {
+            showSettings()
         }
     }
 
@@ -307,17 +310,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let trusted = AXIsProcessTrusted()
         guard trusted != lastTrusted else { return }
         lastTrusted = trusted
-        buildStatusItem()
+        refreshStatusItem()
         if trusted { trustTimer?.invalidate(); trustTimer = nil }
     }
 
     // MARK: - Menu bar
 
-    private func buildStatusItem() {
+    private func refreshStatusItem() {
+        guard config.showMenuBarIcon else {
+            if let statusItem {
+                NSStatusBar.system.removeStatusItem(statusItem)
+                self.statusItem = nil
+            }
+            return
+        }
         if statusItem == nil {
             statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            statusItem.button?.image = Brand.menuBarLogo()
-            statusItem.button?.toolTip = "Cycler — jump to an app, cycle its windows"
+            statusItem?.button?.image = Brand.menuBarLogo()
+            statusItem?.button?.toolTip = "Cycler — jump to an app, cycle its windows"
         }
         let menu = NSMenu()
 
@@ -373,7 +383,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(menuItem("About Cycler", #selector(showAbout), symbol: "info.circle"))
         menu.addItem(.separator())
         menu.addItem(menuItem("Quit Cycler", #selector(quit), key: "q", symbol: "xmark.circle"))
-        statusItem.menu = menu
+        statusItem?.menu = menu
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !config.showMenuBarIcon else { return false }
+        showSettings()
+        return false
     }
 
     /// A menu row with a consistent SF Symbol icon, so every action lines up the same way.
@@ -452,7 +468,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             log.error("launch-at-login toggle failed: \(error, privacy: .public)")
         }
-        buildStatusItem()
+        refreshStatusItem()
     }
 
     /// Fire the system Accessibility prompt AND open the pane directly, so a user who declined
