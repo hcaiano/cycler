@@ -248,16 +248,19 @@ jobs:
           fi
 
           git commit -m "chore(release): appcast for ${VERSION}"
+          appcast_commit="$(git rev-parse HEAD)"
           git push origin HEAD:main
           echo "changed=true" >> "${GITHUB_OUTPUT}"
+          echo "commit=${appcast_commit}" >> "${GITHUB_OUTPUT}"
 
       - name: Deploy appcast feed
         if: steps.appcast.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          APPCAST_COMMIT: ${{ steps.appcast.outputs.commit }}
         run: |
           set -euo pipefail
-          gh workflow run deploy-web.yml --ref main
+          gh workflow run deploy-web.yml --ref main -f checkout_ref="${APPCAST_COMMIT}"
 
       - name: Cleanup signing keychain
         if: always()
