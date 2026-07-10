@@ -203,6 +203,14 @@ jobs:
           SPARKLE_ED_PRIVATE_KEY_FILE: ${{ runner.temp }}/sparkle-ed-private-key
         run: |
           set -euo pipefail
+
+          # A manual rerun may target an older tag whose copy of this helper predates release
+          # automation fixes. Use the helper from the workflow ref while keeping the app source,
+          # version metadata, and artifact build pinned to the requested tag.
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            git show "${GITHUB_SHA}:Scripts/sparkle-appcast.sh" > Scripts/sparkle-appcast.sh
+          fi
+
           ./Scripts/sparkle-appcast.sh "${DMG}"
 
       - name: Commit appcast to main
