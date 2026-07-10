@@ -11,6 +11,11 @@ on:
       - 'web/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
+    inputs:
+      checkout_ref:
+        description: 'Exact commit to deploy; defaults to the triggering ref'
+        required: false
+        type: string
 
 # One deploy at a time; cancel an in-flight run when a newer commit lands.
 concurrency:
@@ -23,6 +28,8 @@ jobs:
     name: Deploy to Cloudflare
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
       - name: Deploy with Wrangler
         uses: cloudflare/wrangler-action@v3
         with:
