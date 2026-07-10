@@ -51,6 +51,14 @@ do {
 do {
     let empty = try CyclerConfig.decode(Data("{\"bindings\":[]}".utf8))
     check(empty.bindings.isEmpty, "empty bindings array decodes to no bindings")
+    check(empty.showMenuBarIcon, "legacy config shows the menu-bar icon by default")
+}
+do {
+    let cfg = CyclerConfig(showMenuBarIcon: false)
+    let back = try CyclerConfig.decode(try cfg.encoded())
+    check(!back.showMenuBarIcon, "hidden menu-bar preference round-trips")
+    let json = String(decoding: try cfg.encoded(), as: UTF8.self)
+    check(json.contains("\"showMenuBarIcon\" : false"), "encode emits hidden menu-bar preference")
 }
 
 // ---- AppBinding: legacy decode, canonical encode, group shape ----
@@ -180,6 +188,16 @@ do {
     let merged = cfg.coalescingDuplicateShortcuts()
     check(merged.bindings.count == 1, "duplicate shortcuts still coalesce with hyperKey present")
     check(merged.hyperKey == cfg.hyperKey, "coalescing preserves hyperKey")
+}
+do {
+    let cfg = CyclerConfig(
+        bindings: [
+            AppBinding(keyCode: 18, modifiers: hyperMask, bundleIdentifier: "com.openai.codex"),
+            AppBinding(keyCode: 18, modifiers: hyperMask, bundleIdentifier: "com.google.Gemini"),
+        ],
+        showMenuBarIcon: false)
+    let merged = cfg.coalescingDuplicateShortcuts()
+    check(!merged.showMenuBarIcon, "coalescing preserves hidden menu-bar preference")
 }
 
 // ---- AppGroupCycle: the press-again-to-cycle-apps order ----

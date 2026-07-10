@@ -123,28 +123,34 @@ public struct HyperKeySettings: Codable, Equatable, Sendable {
 public struct CyclerConfig: Codable, Equatable, Sendable {
     public var bindings: [AppBinding]
     public var hyperKey: HyperKeySettings
+    public var showMenuBarIcon: Bool
 
-    public init(bindings: [AppBinding] = [], hyperKey: HyperKeySettings = .disabled) {
+    public init(bindings: [AppBinding] = [],
+                hyperKey: HyperKeySettings = .disabled,
+                showMenuBarIcon: Bool = true) {
         self.bindings = bindings
         self.hyperKey = hyperKey
+        self.showMenuBarIcon = showMenuBarIcon
     }
 
-    // `hyperKey` is a later addition; files written before it simply omit the key. Decode it with
-    // `decodeIfPresent` so existing configs load as `.disabled` instead of failing.
+    // Settings added after the original binding format are optional so existing files keep their
+    // established behavior instead of failing to load.
     private enum CodingKeys: String, CodingKey {
-        case bindings, hyperKey
+        case bindings, hyperKey, showMenuBarIcon
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         bindings = try c.decode([AppBinding].self, forKey: .bindings)
         hyperKey = try c.decodeIfPresent(HyperKeySettings.self, forKey: .hyperKey) ?? .disabled
+        showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(bindings, forKey: .bindings)
         try c.encode(hyperKey, forKey: .hyperKey)
+        try c.encode(showMenuBarIcon, forKey: .showMenuBarIcon)
     }
 
     /// Decode from raw JSON bytes. Throws on malformed JSON (the caller surfaces it and keeps an
@@ -183,7 +189,7 @@ public struct CyclerConfig: Codable, Equatable, Sendable {
             merged[existingIndex] = existing
         }
 
-        return CyclerConfig(bindings: merged, hyperKey: hyperKey)
+        return CyclerConfig(bindings: merged, hyperKey: hyperKey, showMenuBarIcon: showMenuBarIcon)
     }
 }
 
