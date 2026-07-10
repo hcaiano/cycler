@@ -227,9 +227,11 @@ jobs:
           git fetch origin main
           git switch -C main origin/main
 
-          if grep -Fq "releases/download/${TAG}/Cycler-${VERSION}.dmg" web/appcast.xml; then
+          generated_enclosure="$(grep -F '<enclosure ' "${appcast}")"
+          current_enclosure="$(grep -F '<enclosure ' web/appcast.xml || true)"
+          if [ -n "${current_enclosure}" ] && [ "${current_enclosure}" = "${generated_enclosure}" ]; then
             echo "changed=false" >> "${GITHUB_OUTPUT}"
-            echo "web/appcast.xml already points at ${TAG}."
+            echo "web/appcast.xml already signs the published ${TAG} artifact."
             exit 0
           fi
 
