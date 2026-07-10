@@ -200,6 +200,7 @@ jobs:
       - name: Regenerate appcast
         env:
           DMG: ${{ steps.metadata.outputs.dmg }}
+          SPARKLE_ED_PRIVATE_KEY_FILE: ${{ runner.temp }}/sparkle-ed-private-key
         run: |
           set -euo pipefail
           ./Scripts/sparkle-appcast.sh "${DMG}"

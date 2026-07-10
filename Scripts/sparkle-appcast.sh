@@ -40,9 +40,18 @@ if ! xcrun stapler validate "${DMG}" >/dev/null 2>&1; then
   echo "error: ${DMG} is not stapled; run ./Scripts/notarize.sh \"${DMG}\" first." >&2; exit 1
 fi
 
-# sign_update prints e.g.  sparkle:edSignature="…" length="12345"
-# (it reads the private key from the Keychain; fails loudly if the key is missing).
-SIG_LINE="$("${SIGN_UPDATE}" "${DMG}")"
+# sign_update prints e.g.  sparkle:edSignature="…" length="12345". CI passes the
+# already-materialized secret file directly so a headless runner never waits for a Keychain
+# access prompt; local releases keep using the login Keychain by default.
+if [ -n "${SPARKLE_ED_PRIVATE_KEY_FILE:-}" ]; then
+  [ -f "${SPARKLE_ED_PRIVATE_KEY_FILE}" ] || {
+    echo "error: Sparkle private key file not found: ${SPARKLE_ED_PRIVATE_KEY_FILE}" >&2
+    exit 1
+  }
+  SIG_LINE="$("${SIGN_UPDATE}" --ed-key-file "${SPARKLE_ED_PRIVATE_KEY_FILE}" "${DMG}")"
+else
+  SIG_LINE="$("${SIGN_UPDATE}" "${DMG}")"
+fi
 
 URL="https://github.com/hcaiano/cycler/releases/download/v${VERSION}/$(basename "${DMG}")"
 NOTES="https://github.com/hcaiano/cycler/releases/tag/v${VERSION}"
