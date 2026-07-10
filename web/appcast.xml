@@ -13,8 +13,8 @@
       <sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
       <sparkle:releaseNotesLink>https://github.com/hcaiano/cycler/releases/tag/v0.4.3</sparkle:releaseNotesLink>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 10 Jul 2026 16:27:04 +0000</pubDate>
-      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.3/Cycler-0.4.3.dmg" type="application/octet-stream" sparkle:edSignature="efiX+ev1StwWe6vG2P0ZJj02aHp7/SqH50uts90JF0GeWYyvMRI6NJRYaAu8pfjXXbFzQLJV3eYTnFD1+zD2Ag==" length="4177027" />
+      <pubDate>Fri, 10 Jul 2026 17:37:55 +0000</pubDate>
+      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.3/Cycler-0.4.3.dmg" type="application/octet-stream" sparkle:edSignature="ICy+L6H3I2LDbbG9NPBPqbnh2fnCnGwHexJb3n61/p3a6wLKvDuBK84EG0syYEezDWcXKdtPQR6hucfP4qqKDA==" length="4177303" />
     </item>
   </channel>
 </rss>
