@@ -7,14 +7,14 @@
     <description>Updates for Cycler, a macOS window manager.</description>
     <language>en</language>
     <item>
-      <title>Cycler 0.4.2</title>
-      <link>https://github.com/hcaiano/cycler/releases/tag/v0.4.2</link>
-      <sparkle:version>6</sparkle:version>
-      <sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
-      <sparkle:releaseNotesLink>https://github.com/hcaiano/cycler/releases/tag/v0.4.2</sparkle:releaseNotesLink>
+      <title>Cycler 0.4.3</title>
+      <link>https://github.com/hcaiano/cycler/releases/tag/v0.4.3</link>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
+      <sparkle:releaseNotesLink>https://github.com/hcaiano/cycler/releases/tag/v0.4.3</sparkle:releaseNotesLink>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <pubDate>Thu, 02 Jul 2026 19:10:25 +0000</pubDate>
-      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.2/Cycler-0.4.2.dmg" type="application/octet-stream" sparkle:edSignature="UowrU46tsgU1kGOzZ4lktVQDJgdR6XVnj3BQXFhOkbqDsHeDcqmPIhME9tHQwQ8yd021HhD0TopzcCahQJthBw==" length="4166494" />
+      <pubDate>Fri, 10 Jul 2026 16:27:04 +0000</pubDate>
+      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.3/Cycler-0.4.3.dmg" type="application/octet-stream" sparkle:edSignature="efiX+ev1StwWe6vG2P0ZJj02aHp7/SqH50uts90JF0GeWYyvMRI6NJRYaAu8pfjXXbFzQLJV3eYTnFD1+zD2Ag==" length="4177027" />
     </item>
   </channel>
 </rss>
