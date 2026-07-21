@@ -494,7 +494,7 @@ private struct HyperKeyTab: View {
             if model.hyperKey.enabled {
                 Section {
                     Picker("Trigger key", selection: trigger) {
-                        ForEach(TriggerKey.allCases, id: \.self) { key in
+                        ForEach(TriggerKey.pickerCases, id: \.self) { key in
                             Text(key.displayName).tag(key)
                         }
                     }

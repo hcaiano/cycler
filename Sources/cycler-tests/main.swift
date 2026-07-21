@@ -160,22 +160,41 @@ do {
     check(back.hyperKey.includeShift == false, "includeShift false survives the round-trip")
 }
 do {
-    // Function-key triggers are real persisted choices, not UI placeholders.
-    check(TriggerKey.allCases == [.capsLock, .f18, .f19, .f20], "trigger key choices stay ordered")
+    // The picker only exposes keys that exist on a standard Mac keyboard.
+    check(TriggerKey.pickerCases == [
+        .capsLock,
+        .leftControl, .leftShift, .leftOption, .leftCommand,
+        .rightControl, .rightShift, .rightOption, .rightCommand,
+        .f1, .f2, .f3, .f4, .f5, .f6,
+        .f7, .f8, .f9, .f10, .f11, .f12,
+    ], "trigger picker only exposes physical keys in order")
     check(TriggerKey.capsLock.displayName == "Caps Lock", "Caps Lock trigger has a display name")
-    check(TriggerKey.f18.displayName == "F18", "F18 trigger has a display name")
-    check(TriggerKey.f19.displayName == "F19", "F19 trigger has a display name")
-    check(TriggerKey.f20.displayName == "F20", "F20 trigger has a display name")
+    check(TriggerKey.f1.displayName == "F1", "F1 trigger has a display name")
+    check(TriggerKey.f12.displayName == "F12", "F12 trigger has a display name")
+    check(TriggerKey.rightControl.displayName == "Right Control (⌃)", "modifier trigger has a display name")
     check(TriggerKey.capsLock.needsCapsLockRemap, "Caps Lock trigger needs the hidutil remap")
-    check(!TriggerKey.f18.needsCapsLockRemap, "F18 trigger does not need the hidutil remap")
-    check(!TriggerKey.f19.needsCapsLockRemap, "F19 trigger does not need the hidutil remap")
-    check(!TriggerKey.f20.needsCapsLockRemap, "F20 trigger does not need the hidutil remap")
+    check(!TriggerKey.f1.needsCapsLockRemap, "F1 trigger does not need the hidutil remap")
+    check(!TriggerKey.f12.needsCapsLockRemap, "F12 trigger does not need the hidutil remap")
+    check(TriggerKey.leftCommand.isModifier, "left Command is a modifier trigger")
+    check(TriggerKey.rightControl.isModifier, "right Control is a modifier trigger")
+    check(!TriggerKey.capsLock.isModifier, "Caps Lock is not handled as a modifier trigger")
+    check(!TriggerKey.f12.isModifier, "F12 is not a modifier trigger")
+    check(TriggerKey.leftControl.deviceModifierRawBit == 0x1, "left Control has its device flag")
+    check(TriggerKey.rightControl.deviceModifierRawBit == 0x2000, "right Control has its device flag")
+    check(TriggerKey.rightShift.deviceModifierRawBit == 0x4, "right Shift has its device flag")
+    check(TriggerKey.rightOption.deviceModifierRawBit == 0x40, "right Option has its device flag")
+    check(TriggerKey.rightCommand.deviceModifierRawBit == 0x10, "right Command has its device flag")
+    check(TriggerKey.capsLock.deviceModifierRawBit == nil, "Caps Lock has no modifier device flag")
 
-    let cfg = CyclerConfig(hyperKey: HyperKeySettings(enabled: true, triggerKey: .f19, includeShift: true))
+    let cfg = CyclerConfig(hyperKey: HyperKeySettings(enabled: true, triggerKey: .f12, includeShift: true))
     let back = try CyclerConfig.decode(try cfg.encoded())
-    check(back.hyperKey.triggerKey == .f19, "F19 trigger round-trips")
+    check(back.hyperKey.triggerKey == .f12, "F12 trigger round-trips")
     let json = String(decoding: try cfg.encoded(), as: UTF8.self)
-    check(json.contains("\"triggerKey\" : \"f19\""), "encode emits the selected function trigger")
+    check(json.contains("\"triggerKey\" : \"f12\""), "encode emits the selected function trigger")
+
+    let legacy = try CyclerConfig.decode(Data(
+        "{\"bindings\":[],\"hyperKey\":{\"enabled\":true,\"triggerKey\":\"f19\",\"includeShift\":false}}".utf8))
+    check(legacy.hyperKey.triggerKey == .capsLock, "legacy virtual trigger migrates to Caps Lock")
 }
 do {
     // Coalescing duplicate shortcuts must not drop the hyperKey setting.

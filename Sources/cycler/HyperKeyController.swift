@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import CyclerCore
 import Foundation
@@ -20,6 +21,8 @@ final class HyperKeyController {
     private static let capsLockKeyCode = 57
     private static let ownsCapsLockMappingKey = "CyclerOwnsCapsLockToF18Mapping"
     private static let inputMonitoringBlockedMessage = "Input Monitoring permission required"
+    private static let secureInputBlockedMessage =
+        "Secure Input is active; if this persists, quit and reopen your password app. Hyper Key will retry automatically"
     private static let syntheticEventMarker: Int64 = 0x4359_4850 // "CYHP"
     private static let hidutilQueue = DispatchQueue(label: "com.caiano.cycler.hidutil")
     private static var clearOnExit = false
@@ -30,6 +33,26 @@ final class HyperKeyController {
     private static func watchKeyCode(for trigger: TriggerKey) -> Int64 {
         switch trigger {
         case .capsLock, .f18: return 79 // kVK_F18 (Caps Lock arrives here after the hidutil remap)
+        case .leftControl: return 59
+        case .leftShift: return 56
+        case .leftOption: return 58
+        case .leftCommand: return 55
+        case .rightControl: return 62
+        case .rightShift: return 60
+        case .rightOption: return 61
+        case .rightCommand: return 54
+        case .f1: return 122
+        case .f2: return 120
+        case .f3: return 99
+        case .f4: return 118
+        case .f5: return 96
+        case .f6: return 97
+        case .f7: return 98
+        case .f8: return 100
+        case .f9: return 101
+        case .f10: return 109
+        case .f11: return 103
+        case .f12: return 111
         case .f19: return 80 // kVK_F19
         case .f20: return 90 // kVK_F20
         }
@@ -55,6 +78,8 @@ final class HyperKeyController {
     private var activeTrigger: TriggerKey?
     private var triggerKeyCode: Int64 = 79
     private var hidutilOperationID = 0
+    private var appliedSettings = HyperKeySettings.disabled
+    private var secureInputTimer: Timer?
 
     var menuStatus: String? {
         switch state {
@@ -83,6 +108,8 @@ final class HyperKeyController {
     }
 
     func apply(_ settings: HyperKeySettings) {
+        appliedSettings = settings
+        updateSecureInputWatch(enabled: settings.enabled)
         let operationID = nextHidutilOperationID()
         guard settings.enabled else {
             stop(invalidatingPending: false)
@@ -91,7 +118,16 @@ final class HyperKeyController {
             return
         }
 
-        // Raycast only matters when Cycler also wants Caps Lock — F18/F19/F20 never collide with it.
+        let secureInputActive = IsSecureEventInputEnabled()
+
+        guard !secureInputActive else {
+            stop(invalidatingPending: false)
+            Self.clearKnownOwnedMappingAsync()
+            state = .blocked(Self.secureInputBlockedMessage)
+            return
+        }
+
+        // Raycast only matters when Cycler also wants Caps Lock; function keys never collide with it.
         if settings.triggerKey.needsCapsLockRemap, Self.raycastCapsHyperEnabled() {
             stop(invalidatingPending: false)
             Self.clearKnownOwnedMappingAsync()
@@ -107,6 +143,29 @@ final class HyperKeyController {
         }
 
         start(trigger: settings.triggerKey, includeShift: settings.includeShift, operationID: operationID)
+    }
+
+    private func updateSecureInputWatch(enabled: Bool) {
+        guard enabled else {
+            secureInputTimer?.invalidate()
+            secureInputTimer = nil
+            return
+        }
+        guard secureInputTimer == nil else { return }
+        secureInputTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            self?.reconcileSecureInput()
+        }
+        secureInputTimer?.tolerance = 0.5
+    }
+
+    private func reconcileSecureInput() {
+        guard appliedSettings.enabled else { return }
+        let secureInputActive = IsSecureEventInputEnabled()
+        if secureInputActive, state != .blocked(Self.secureInputBlockedMessage) {
+            apply(appliedSettings)
+        } else if !secureInputActive, state == .blocked(Self.secureInputBlockedMessage) {
+            apply(appliedSettings)
+        }
     }
 
     private enum StartResult {
@@ -224,9 +283,6 @@ final class HyperKeyController {
             Self.clearOnExit = true
             Self.installAtexit()
         } else if Self.ownsCapsLockMapping {
-            // Reusing a mapping a previous run created (crash recovery): arm exit cleanup here
-            // on the queue, not only in the later main-queue completion, so quitting before
-            // that completion runs still clears the remap.
             Self.clearOnExit = true
             Self.installAtexit()
         }
@@ -234,6 +290,9 @@ final class HyperKeyController {
     }
 
     func stop() {
+        secureInputTimer?.invalidate()
+        secureInputTimer = nil
+        appliedSettings = .disabled
         stop(invalidatingPending: true)
     }
 
@@ -264,6 +323,8 @@ final class HyperKeyController {
 
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            triggerDown = false
+            releaseSyntheticModifiers()
             if let tap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
@@ -273,6 +334,20 @@ final class HyperKeyController {
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         if event.getIntegerValueField(.eventSourceUserData) == Self.syntheticEventMarker {
             return Unmanaged.passUnretained(event)
+        }
+
+        if type == .flagsChanged,
+           keyCode == triggerKeyCode,
+           let modifierBit = activeTrigger?.deviceModifierRawBit {
+            let isDown = event.flags.rawValue & modifierBit != 0
+            guard isDown != triggerDown else { return nil }
+            triggerDown = isDown
+            if isDown {
+                pressSyntheticModifiers()
+            } else {
+                releaseSyntheticModifiers()
+            }
+            return nil
         }
 
         if type == .keyDown, keyCode == triggerKeyCode {
@@ -392,10 +467,7 @@ final class HyperKeyController {
 
     private static func isMappingOurs(_ output: String) -> Bool {
         // `hidutil property --get` prints a CoreFoundation description whose key quoting/spacing
-        // isn't guaranteed (e.g. `"HIDKeyboardModifierMappingSrc" = N` vs `Src = N`). Match on the
-        // structure (exactly one Src/Dst pair) plus our two specific HID usage values, so we recognise
-        // and can therefore always clear our own CapsLock->F18 mapping regardless of formatting.
-        // Failing to recognise it would leave Caps Lock remapped with no cleanup path.
+        // isn't guaranteed. Match the structure plus our two exact HID usage values.
         output.components(separatedBy: "HIDKeyboardModifierMappingSrc").count == 2
             && output.components(separatedBy: "HIDKeyboardModifierMappingDst").count == 2
             && output.contains("\(capsLockHID)")
