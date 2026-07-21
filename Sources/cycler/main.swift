@@ -79,6 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hyperKeyController.onStateChange = { [weak self] state in
             if case .blocked(let message) = state {
                 log.error("HyperKey blocked: \(message, privacy: .public)")
+                HyperKeyBlockedPill.shared.show(message: message)
+            } else {
+                HyperKeyBlockedPill.shared.hide()
             }
             self?.refreshStatusItem()
             self?.settingsWindowController?.refreshHyperKeyStatus()
