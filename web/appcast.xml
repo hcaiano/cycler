@@ -7,14 +7,14 @@
     <description>Updates for Cycler, a macOS window manager.</description>
     <language>en</language>
     <item>
-      <title>Cycler 0.4.3</title>
-      <link>https://github.com/hcaiano/cycler/releases/tag/v0.4.3</link>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
-      <sparkle:releaseNotesLink>https://github.com/hcaiano/cycler/releases/tag/v0.4.3</sparkle:releaseNotesLink>
+      <title>Cycler 0.4.4</title>
+      <link>https://github.com/hcaiano/cycler/releases/tag/v0.4.4</link>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
+      <sparkle:releaseNotesLink>https://github.com/hcaiano/cycler/releases/tag/v0.4.4</sparkle:releaseNotesLink>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 10 Jul 2026 17:37:55 +0000</pubDate>
-      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.3/Cycler-0.4.3.dmg" type="application/octet-stream" sparkle:edSignature="ICy+L6H3I2LDbbG9NPBPqbnh2fnCnGwHexJb3n61/p3a6wLKvDuBK84EG0syYEezDWcXKdtPQR6hucfP4qqKDA==" length="4177303" />
+      <pubDate>Tue, 21 Jul 2026 15:00:13 +0000</pubDate>
+      <enclosure url="https://github.com/hcaiano/cycler/releases/download/v0.4.4/Cycler-0.4.4.dmg" type="application/octet-stream" sparkle:edSignature="IGlDil//Jsm6JUG/Pm2WSWFZBjgsZHKg9nIDYLO/GPsdny0QMlYIloUZVQLrNqBXDINsUEcS9dK+rLsQ5T78Cg==" length="4197457" />
     </item>
   </channel>
 </rss>
